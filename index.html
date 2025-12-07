@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Demo</title>
+    <style>
+        body {
+            background-color: black;
+            color: yellow;
+            margin: 0;
+            padding: 20px;
+            font-family: monospace;
+        }
+        h2, h3 {
+            width: 100vw;
+            margin: 0;
+            padding: 10px 0;
+            margin-left: -20px;
+            padding-left: 20px;
+            font-size: 5vw;
+            font-weight: bold;
+        }
+        #plateForm {
+            margin-bottom: 20px;
+        }
+        input, button {
+            background-color: black;
+            color: yellow;
+            border: 1px solid yellow;
+            padding: 5px 10px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <form id="plateForm">
+        <input type="text" id="plateInput" placeholder="WIGM8KER" value="WIGM8KER" />
+        <button type="submit">Search</button>
+    </form>
+    <div id="result"></div>
+    <div id="violation-type"></div>
+    <script>
+        let currentInterval = null;
+
+        function fetchPlateData(plate) {
+            if (currentInterval) {
+                clearTimeout(currentInterval);
+            }
+
+            fetch(`https://api.howsmydrivingny.nyc/api/v1?plate=NY:${plate}`)
+                .then(response => response.json())
+                .then(data => {
+                    const unpaidFines = data.data[0].vehicle.fines.total_outstanding ? data.data[0].vehicle.fines.total_outstanding : 0;
+                    console.log(data.data[0].vehicle);
+                    const violationTypes = data.data[0].vehicle.statistics.violation_types;
+                    const violationCount = Object.values(violationTypes).reduce((sum, count) => sum + count, 0);
+                    const resultDiv = document.getElementById('result');
+
+                    const formattedFines = new Intl.NumberFormat('en-US', {
+                        style: 'currency',
+                        currency: 'USD'
+                    }).format(unpaidFines);
+
+                    resultDiv.innerHTML = `
+                        <h2>Violation Count: ${violationCount}</h2>
+                        <h2>Your Unpaid Fines: ${formattedFines}</h2>
+                    `;
+
+                    const violationTypeDiv = document.getElementById('violation-type');
+                    const violationEntries = Object.entries(violationTypes);
+                    let index = 0;
+
+                    function displayNextViolation() {
+                        const [type, count] = violationEntries[index];
+                        violationTypeDiv.innerHTML = `<h3>${type}: ${count}</h3>`;
+                        index = (index + 1) % violationEntries.length;
+                        currentInterval = setTimeout(displayNextViolation, 1000);
+                    }
+
+                    displayNextViolation();
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        document.getElementById('plateForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const plate = document.getElementById('plateInput').value;
+            fetchPlateData(plate);
+        });
+
+        fetchPlateData('NY:WIGM8KER');
+    </script>
+</body>
+</html>
